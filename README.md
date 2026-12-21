@@ -12,10 +12,11 @@ extract **the whole folder**, and connect an unlocked iPhone by USB. Accept
   3.13 with `winget` if needed, then continues in the same window to install
   dependencies and run `run.py`.
 - **macOS:** Double-click `install-macos.command` in the extracted folder.
-  The launcher uses Python 3.13, installing it via Homebrew when Homebrew is
-  available. Otherwise install Python 3.13 from
-  [python.org](https://www.python.org/downloads/) first. If macOS blocks the
-  downloaded script, open it with Finder's right-click **Open** action.
+  If Homebrew is missing, the launcher tells you and runs the
+  [official Homebrew installer](https://brew.sh/). It then installs Python
+  3.13 if needed and continues to the dependency and app installation steps.
+  Homebrew may ask for your Mac password or a confirmation. If macOS blocks
+  the downloaded script, open it with Finder's right-click **Open** action.
 
 The computer and USB connection are required: GitHub cannot run this script
 against a visitor's iPhone. System install prompts and the iPhone trust prompt
