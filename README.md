@@ -2,7 +2,8 @@
 
 ## Quick install from this fork (Windows / macOS)
 
-Download the [repository ZIP](https://github.com/kes158/3uFPSync/archive/refs/heads/main.zip),
+Download the [Windows ZIP](https://github.com/kes158/3uFPSync/releases/latest/download/3uFPSync-Windows.zip)
+or [macOS ZIP](https://github.com/kes158/3uFPSync/releases/latest/download/3uFPSync-macOS.zip),
 extract **the whole folder**, and connect an unlocked iPhone by USB. Accept
 "Trust This Computer" on the iPhone when prompted.
 
@@ -28,6 +29,10 @@ Do not share that folder. An already-installed LocalDevVPN is skipped by `run.py
 For a specific device, run the launcher from a terminal with its UDID as the
 first argument (`install-windows.cmd <UDID>` or
 `./install-macos.command <UDID>`).
+
+Maintainers: pushing a `v*` tag runs `.github/workflows/release.yml`, which
+packages both launchers with the app IPA and uploads both ZIPs to the same
+GitHub Release. The workflow can also be rerun manually for an existing tag.
 
 Goal: reuse 3uTools' own device-registration/AirFair sync service to allow
 permasigning of delisted apps (for example, LocalDevVPN) by moving a

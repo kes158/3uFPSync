@@ -1,0 +1,57 @@
+name: Release Windows and macOS packages
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing release tag (for example v1.0.0)"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out release tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}
+
+      - name: Build both ZIP files
+        run: python3 package_release.py
+
+      - name: Inspect package contents
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+
+          for name, launcher in (
+              ("3uFPSync-Windows.zip", "install-windows.cmd"),
+              ("3uFPSync-macOS.zip", "install-macos.command"),
+          ):
+              with ZipFile(Path("dist") / name) as archive:
+                  paths = set(archive.namelist())
+                  assert f"3uFPSync/{launcher}" in paths
+                  assert "3uFPSync/run.py" in paths
+                  assert "3uFPSync/requirements.txt" in paths
+                  assert "3uFPSync/apps/LocalDevVPN_1.3.0.c1f2.ipa" in paths
+          PY
+
+      - name: Create or update one GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+        run: |
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" dist/3uFPSync-Windows.zip dist/3uFPSync-macOS.zip --clobber
+          else
+            gh release create "$RELEASE_TAG" dist/3uFPSync-Windows.zip dist/3uFPSync-macOS.zip \
+              --verify-tag --title "$RELEASE_TAG" \
+              --notes "Download the ZIP for your operating system, extract it, and run the included installer. A computer and USB-connected iPhone are required."
+          fi
