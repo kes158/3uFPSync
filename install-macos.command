@@ -79,7 +79,6 @@ echo "Installing dependencies..."
 
 echo "Checking the connected iPhone..."
 .venv313/bin/pymobiledevice3 usbmux list || exit 1
-.venv313/bin/pymobiledevice3 apps list || exit 1
 
 echo "Running FairPlay sync and LocalDevVPN installation..."
 .venv313/bin/python run.py "$@" || exit 1
