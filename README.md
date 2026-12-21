@@ -7,7 +7,9 @@
 - **Windows:** 먼저 [Windows용 iTunes](https://www.apple.com/itunes/download/win64)를 설치하세요. 아이폰 연결에 필요한 Apple Mobile Device Service가 함께 설치됩니다. 압축을 푼 폴더에서 `install-windows.cmd`를 더블클릭하면 필요한 경우 `winget`으로 Python 3.13을 설치한 뒤, 같은 창에서 의존성 설치와 `run.py` 실행까지 진행합니다.
 - **macOS:** 압축을 푼 폴더에서 `install-macos.command`를 더블클릭하세요. Homebrew가 없다면 안내 후 [공식 설치 프로그램](https://brew.sh/)을 실행하고, Python 3.13도 없다면 이어서 설치합니다. 설치 과정에서 Mac 암호 입력이나 확인을 요청할 수 있습니다. macOS가 내려받은 스크립트를 차단하면 Finder에서 파일을 오른쪽 클릭한 뒤 **열기**를 선택하세요.
 
-이 방식은 컴퓨터와 USB 연결이 필요합니다. GitHub에서 방문자의 아이폰을 직접 제어할 수는 없습니다. 운영체제의 설치 확인 창과 아이폰의 신뢰 요청도 직접 승인해야 합니다. 포함된 IPA는 수정된 바이너리이며, 모든 기기에서 작동한다고 보장할 수 없습니다. 스크립트는 기기 식별 정보와 FairPlay 등록 데이터를 3uTools 서버로 전송하고, 동기화 데이터를 `artifacts/`에 저장합니다. **이 폴더는 다른 사람에게 공유하지 마세요.** LocalDevVPN이 이미 설치되어 있으면 `run.py`는 설치 단계를 건너뜁니다.
+이 방식은 컴퓨터와 기기 연결이 필요합니다. GitHub에서 방문자의 아이폰을 직접 제어할 수는 없습니다. 운영체제의 설치 확인 창과 아이폰의 신뢰 요청도 직접 승인해야 합니다. 포함된 IPA는 수정된 바이너리이며, 모든 기기에서 작동한다고 보장할 수 없습니다. 스크립트는 기기 식별 정보와 FairPlay 등록 데이터를 선택한 인증 서버로 전송하고, 동기화 데이터를 `artifacts/`에 저장합니다. **이 폴더는 다른 사람에게 공유하지 마세요.** LocalDevVPN이 이미 설치되어 있으면 `run.py`는 설치 단계를 건너뜁니다.
+
+기본 인증 서버는 [3uFPSync-iOS](https://github.com/soci-art/3uFPSync-iOS)의 구현을 참고한 `aid.aidserv.cn`입니다. 기존 3uTools 서버가 HTTP 504를 반환할 때도 별도로 사용할 수 있습니다. aid 요청은 **암호화되지 않은 HTTP**로 전송되며, 기기 UDID와 FairPlay 인증서가 요청에 포함됩니다. 이 서버의 가용성과 기기별 설치 성공은 보장되지 않습니다. 기존 서버를 사용하려면 `run.py --provider threeu`를 실행하세요.
 
 특정 기기를 지정하려면 터미널에서 실행 파일의 첫 번째 인수로 UDID를 전달하세요. Windows는 `install-windows.cmd <UDID>`, macOS는 `./install-macos.command <UDID>`입니다.
 USB나 Wi-Fi로 발견된 기기가 여러 대면 이름, 연결 방식, UDID가 번호 목록으로 표시됩니다. 같은 기기가 USB와 Wi-Fi에 모두 나타나면 한 번만 표시합니다. 설치할 기기의 번호를 입력하면 해당 기기로 진행합니다. 한 대만 발견되면 자동으로 선택하며, UDID를 인수로 전달한 경우에는 목록을 표시하지 않습니다. Wi-Fi 기기가 보이려면 컴퓨터의 기기 연결 서비스에서 해당 기기를 먼저 발견할 수 있어야 합니다.
