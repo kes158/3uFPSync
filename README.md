@@ -9,7 +9,8 @@ extract **the whole folder**, and connect an unlocked iPhone by USB. Accept
 - **Windows:** Install [iTunes for Windows](https://www.apple.com/itunes/download/win64)
   first (it supplies Apple Mobile Device Service). Double-click
   `install-windows.cmd` in the extracted folder. The launcher installs Python
-  3.13 with `winget` if needed, then installs dependencies and runs `run.py`.
+  3.13 with `winget` if needed, then continues in the same window to install
+  dependencies and run `run.py`.
 - **macOS:** Double-click `install-macos.command` in the extracted folder.
   The launcher uses Python 3.13, installing it via Homebrew when Homebrew is
   available. Otherwise install Python 3.13 from

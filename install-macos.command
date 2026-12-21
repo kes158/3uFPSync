@@ -18,6 +18,7 @@ echo "3uFPSync - macOS installer"
 echo "Connect and unlock your iPhone, then accept its Trust prompt."
 
 if ! command -v python3.13 >/dev/null 2>&1; then
+  echo "Python 3.13 is not installed. Preparing to install it..."
   if command -v brew >/dev/null 2>&1; then
     echo "Installing Python 3.13 with Homebrew..."
     brew install python@3.13 || exit 1
@@ -25,6 +26,7 @@ if ! command -v python3.13 >/dev/null 2>&1; then
     echo "Python 3.13 is missing. Install it from https://www.python.org/downloads/ and rerun this file."
     exit 1
   fi
+  echo "Python 3.13 is ready. Continuing installation..."
 fi
 
 if [[ ! -x .venv313/bin/python ]]; then

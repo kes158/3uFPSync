@@ -11,8 +11,8 @@ echo Connect and unlock your iPhone, then accept its Trust prompt.
 echo iTunes for Windows must be installed for Apple Mobile Device Service.
 echo.
 
-py -3.13 --version >nul 2>&1
-if not errorlevel 1 goto python_ready
+call :find_python
+if defined PYTHON goto python_ready
 
 where winget >nul 2>&1
 if errorlevel 1 (
@@ -20,19 +20,20 @@ if errorlevel 1 (
     echo Install Python 3.13 from https://www.python.org/downloads/ and rerun this file.
     goto failed
 )
-echo Installing Python 3.13 with winget...
+echo Python 3.13 is not installed. Installing Python 3.13 now...
 winget install --id Python.Python.3.13 --exact --source winget --accept-package-agreements --accept-source-agreements
 if errorlevel 1 goto failed
-py -3.13 --version >nul 2>&1
-if errorlevel 1 (
-    echo Python was installed. Close this window and rerun this file.
+call :find_python
+if not defined PYTHON (
+    echo Python installation finished, but Python 3.13 could not be found.
     goto failed
 )
+echo Python 3.13 is ready. Continuing installation...
 
 :python_ready
 if not exist ".venv313\Scripts\python.exe" (
     echo Creating Python 3.13 environment...
-    py -3.13 -m venv .venv313
+    "%PYTHON%" -m venv .venv313
     if errorlevel 1 goto failed
 )
 
@@ -62,3 +63,14 @@ echo.
 echo Installation stopped. Keep this window open and share the error above if you need help.
 pause
 exit /b 1
+
+:find_python
+set "PYTHON="
+for /f "delims=" %%P in ('py -3.13 -c "import sys; print(sys.executable)" 2^>nul') do set "PYTHON=%%P"
+if defined PYTHON exit /b 0
+if exist "%LOCALAPPDATA%\Programs\Python\Python313\python.exe" set "PYTHON=%LOCALAPPDATA%\Programs\Python\Python313\python.exe"
+if defined PYTHON exit /b 0
+if exist "%ProgramFiles%\Python313\python.exe" set "PYTHON=%ProgramFiles%\Python313\python.exe"
+if defined PYTHON exit /b 0
+for %%K in (HKCU HKLM) do for /f "tokens=2,*" %%A in ('reg query "%%K\Software\Python\PythonCore\3.13\InstallPath" /ve 2^>nul ^| findstr "REG_SZ"') do if exist "%%Bpython.exe" set "PYTHON=%%Bpython.exe"
+exit /b 0
