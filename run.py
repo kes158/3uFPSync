@@ -1,18 +1,20 @@
 #!/usr/bin/env python3
-"""Complete 3uTools AirFair registration/auth sync flow.
+"""Run AirFair registration/auth sync and install LocalDevVPN.
 
-Flow (reconstructed from libidm.1.0.0.dylib):
-  1. POST step-2 PackType (0x64d2) to a2-s.3u.com with UDID -> 0x64cb (Grappa + value)
+The 3uTools flow was reconstructed from libidm.1.0.0.dylib. The default aid
+provider uses the alternate JSON endpoints documented by 3uFPSync-iOS.
+Both providers share the device-side steps:
+  1. Request host Grappa from the selected provider
   2. ATC RequestingSync (nested HostInfo, dataclasses) -> ReadyForSync (DeviceInfo.Grappa)
   3. Read /AirFair/sync/afsync.rq + .sig via AFC
-  4. POST step-3 PackType (0x64cc) with FairPlay cert/device info + ReadyForSync Grappa + rq/sig
-     -> 0x64cd (afsync.rs, afsync.rs.sig, auth numbers string)
+  4. Request afsync.rs and its signature from the selected provider
   5. Write /AirFair/sync/afsync.rs + .sig via AFC
   6. ATC FinishedSyncingMetadata
   7. Install apps/LocalDevVPN_1.3.0.c1f2.ipa if LocalDevVPN is not already installed
 """
 import argparse
 import asyncio
+import base64
 import binascii
 import os
 import plistlib
@@ -34,6 +36,7 @@ except ModuleNotFoundError as exc:
     ) from exc
 
 URL = "https://a2-s.3u.com?pc_vs=9.01.010"
+AID_URL = "http://aid.aidserv.cn/AppleRemoteAuth.aid"
 USER_AGENT = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
     "(KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
@@ -183,6 +186,53 @@ def step2(session: requests.Session, udid: str) -> tuple[int, bytes]:
     raise RuntimeError(f"unexpected step2 kind {kind:#x} region={payload.hex()}")
 
 
+def aid_post(session: requests.Session, path: str, payload: dict) -> dict:
+    response = session.post(
+        f"{AID_URL}/{path}", json=payload,
+        headers={"Accept": "application/json", "User-Agent": "3uFPSync-PC"},
+        timeout=15,
+    )
+    print(f"aid {path}: HTTP {response.status_code}")
+    response.raise_for_status()
+    result = response.json()
+    if not isinstance(result, dict) or result.get("ret") not in (True, 1):
+        message = result.get("msg", result.get("message", "invalid response")) if isinstance(result, dict) else "invalid response"
+        raise RuntimeError(f"aid {path} failed: {message}")
+    return result
+
+
+def aid_grappa(session: requests.Session, udid: str) -> tuple[int, bytes]:
+    result = aid_post(session, "GenerateGrappa", {"udid": udid})
+    session_id = result.get("grappa_session_id")
+    if not isinstance(session_id, int) or session_id < 0:
+        raise RuntimeError("aid GenerateGrappa returned an invalid session ID")
+    grappa = base64.b64decode(result["grappaData"], validate=True)
+    if not grappa:
+        raise RuntimeError("aid GenerateGrappa returned empty Grappa data")
+    return session_id, grappa
+
+
+def aid_rs(session: requests.Session, udid: str, session_id: int, dsid: int,
+           device_type: int, key_type_support: int, cert: bytes,
+           ready_grappa: bytes, rq: bytes, rq_sig: bytes) -> tuple[bytes, bytes]:
+    result = aid_post(session, "GenerateRS", {
+        "rq_data": base64.b64encode(rq).decode("ascii"),
+        "rq_sig_data": base64.b64encode(rq_sig).decode("ascii"),
+        "grappa_session_id": session_id,
+        "fair_play_certificate": base64.b64encode(cert).decode("ascii"),
+        "fair_device_type": device_type,
+        "KeyTypeSupportVersion": key_type_support,
+        "fair_play_guid": udid,
+        "grappa": base64.b64encode(ready_grappa).decode("ascii"),
+        "dsid": dsid,
+    })
+    rs = base64.b64decode(result["rs_data"], validate=True)
+    rs_sig = base64.b64decode(result["rs_sig_data"], validate=True)
+    if not rs or not rs_sig:
+        raise RuntimeError("aid GenerateRS returned empty response data")
+    return rs, rs_sig
+
+
 async def recv_plist(service, label: str, timeout: float = 5.0):
     try:
         reply = await asyncio.wait_for(service.recv_plist(endianity="<"), timeout)
@@ -290,13 +340,22 @@ def parse_step3_response(data: bytes) -> tuple[int, dict]:
 async def main() -> int:
     parser = argparse.ArgumentParser(description="Run the 3uTools AirFair registration/auth sync flow.")
     parser.add_argument("udid", nargs="?", help="device UDID (optional; defaults to first connected device)")
+    parser.add_argument("--provider", choices=("aid", "threeu"), default="aid",
+                        help="authorization server (default: aid)")
+    parser.add_argument("--aid-dsid", type=int, default=0,
+                        help="aid account ID (default: 0, server default)")
     args = parser.parse_args()
+    if args.aid_dsid < 0:
+        parser.error("--aid-dsid must be nonnegative")
     started = time.time()
     udid = await resolve_udid(args.udid)
     lockdown = await create_using_usbmux(serial=udid)
     os.makedirs("artifacts", exist_ok=True)
     http = requests.Session()
-    value, grappa = step2(http, udid)
+    if args.provider == "aid":
+        session_id, grappa = aid_grappa(http, udid)
+    else:
+        value, grappa = step2(http, udid)
 
     service = None
     try:
@@ -317,16 +376,22 @@ async def main() -> int:
             cert = fp["FairPlayCertificate"]
             print(f"FairPlayDeviceType={device_type} KeyTypeSupportVersion={key_type_support} cert={len(cert)}")
 
-            region = build_step3_region(device_type, key_type_support, value, udid.replace("-", ""), cert, ready_grappa, rq, rq_sig)
-            print(f"step3 region len={len(region)}")
-            resp = http_post(http, region, 0x64CC, "step3")
-            kind, parsed = parse_step3_response(resp)
-            if kind != 0x64CD:
-                print("step3 FAILED:", {k: (v.hex() if isinstance(v, bytes) else v) for k, v in parsed.items()})
-                return 2
-            rs = parsed["rs"]
-            rs_sig = parsed["rs_sig"]
-            numbers = parsed["numbers"]
+            if args.provider == "aid":
+                rs, rs_sig = aid_rs(http, udid, session_id, args.aid_dsid,
+                                    device_type, key_type_support, cert,
+                                    ready_grappa, rq, rq_sig)
+                numbers = b""
+            else:
+                region = build_step3_region(device_type, key_type_support, value, udid.replace("-", ""), cert, ready_grappa, rq, rq_sig)
+                print(f"step3 region len={len(region)}")
+                resp = http_post(http, region, 0x64CC, "step3")
+                kind, parsed = parse_step3_response(resp)
+                if kind != 0x64CD:
+                    print("step3 FAILED:", {k: (v.hex() if isinstance(v, bytes) else v) for k, v in parsed.items()})
+                    return 2
+                rs = parsed["rs"]
+                rs_sig = parsed["rs_sig"]
+                numbers = parsed["numbers"]
             save("afsync.rs", rs)
             save("afsync.rs.sig", rs_sig)
             save("numbers.bin", numbers)
