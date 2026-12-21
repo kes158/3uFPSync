@@ -1,5 +1,32 @@
 # 3uFPSync
 
+## Quick install from this fork (Windows / macOS)
+
+Download the [repository ZIP](https://github.com/kes158/3uFPSync/archive/refs/heads/main.zip),
+extract **the whole folder**, and connect an unlocked iPhone by USB. Accept
+"Trust This Computer" on the iPhone when prompted.
+
+- **Windows:** Install [iTunes for Windows](https://www.apple.com/itunes/download/win64)
+  first (it supplies Apple Mobile Device Service). Double-click
+  `install-windows.cmd` in the extracted folder. The launcher installs Python
+  3.13 with `winget` if needed, then installs dependencies and runs `run.py`.
+- **macOS:** Double-click `install-macos.command` in the extracted folder.
+  The launcher uses Python 3.13, installing it via Homebrew when Homebrew is
+  available. Otherwise install Python 3.13 from
+  [python.org](https://www.python.org/downloads/) first. If macOS blocks the
+  downloaded script, open it with Finder's right-click **Open** action.
+
+The computer and USB connection are required: GitHub cannot run this script
+against a visitor's iPhone. System install prompts and the iPhone trust prompt
+still need the user's approval. The supplied IPA is a modified binary, and
+device compatibility is not guaranteed. The script sends device identifiers
+and FairPlay registration data to 3uTools and saves sync data under `artifacts/`.
+Do not share that folder. An already-installed LocalDevVPN is skipped by `run.py`.
+
+For a specific device, run the launcher from a terminal with its UDID as the
+first argument (`install-windows.cmd <UDID>` or
+`./install-macos.command <UDID>`).
+
 Goal: reuse 3uTools' own device-registration/AirFair sync service to allow
 permasigning of delisted apps (for example, LocalDevVPN) by moving a
 re-personalized IPA onto an iOS device, instead of reversing `afsync.rq`.

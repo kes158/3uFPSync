@@ -1,5 +1,6 @@
 # Local environment and generated script outputs
 .venv/
+.venv313/
 artifacts/
 __pycache__/
 *.pyc
