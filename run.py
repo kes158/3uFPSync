@@ -60,30 +60,35 @@ async def resolve_udid(value: str | None) -> str:
     devices = await usbmux.list_devices()
     if not devices:
         raise RuntimeError("No connected device found; pass a UDID explicitly.")
-    usb_devices = [d for d in devices if str(getattr(d, "connection_type", "")).lower() == "usb"]
-    if not usb_devices:
-        raise RuntimeError("No USB-connected device found; pass a UDID explicitly to target a network device.")
-    if len(usb_devices) == 1:
-        print(f"Using USB device: {usb_devices[0].serial}")
-        return usb_devices[0].serial
+    unique_devices = {}
+    for device in devices:
+        # The same iPhone may appear over both USB and Wi-Fi. Show it once.
+        if device.serial not in unique_devices or str(getattr(device, "connection_type", "")).lower() == "usb":
+            unique_devices[device.serial] = device
+    choices = list(unique_devices.values())
+    if len(choices) == 1:
+        print(f"Using device: {choices[0].serial}")
+        return choices[0].serial
 
-    print("Connected USB devices:")
-    for number, device in enumerate(usb_devices, start=1):
+    print("Connected devices:")
+    for number, device in enumerate(choices, start=1):
         try:
             device_lockdown = await create_using_usbmux(serial=device.serial)
             name = await device_lockdown.get_value(key="DeviceName")
         except Exception:
             name = "Name unavailable"
-        print(f"  {number}. {name} ({device.serial})")
+        connection = str(getattr(device, "connection_type", "")).lower()
+        connection_label = "Wi-Fi" if connection == "network" else connection.upper()
+        print(f"  {number}. {name} ({device.serial}, {connection_label})")
 
     while True:
         try:
-            choice = input(f"Select device [1-{len(usb_devices)}]: ").strip()
+            choice = input(f"Select device [1-{len(choices)}]: ").strip()
         except EOFError as exc:
             raise RuntimeError("Device selection requires terminal input; pass a UDID explicitly.") from exc
-        if choice.isdecimal() and 1 <= int(choice) <= len(usb_devices):
-            selected = usb_devices[int(choice) - 1]
-            print(f"Using USB device: {selected.serial}")
+        if choice.isdecimal() and 1 <= int(choice) <= len(choices):
+            selected = choices[int(choice) - 1]
+            print(f"Using device: {selected.serial}")
             return selected.serial
         print("Enter a number from the list.")
 
