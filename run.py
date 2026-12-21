@@ -63,9 +63,29 @@ async def resolve_udid(value: str | None) -> str:
     usb_devices = [d for d in devices if str(getattr(d, "connection_type", "")).lower() == "usb"]
     if not usb_devices:
         raise RuntimeError("No USB-connected device found; pass a UDID explicitly to target a network device.")
-    device = usb_devices[0]
-    print(f"Using USB device: {device.serial}")
-    return device.serial
+    if len(usb_devices) == 1:
+        print(f"Using USB device: {usb_devices[0].serial}")
+        return usb_devices[0].serial
+
+    print("Connected USB devices:")
+    for number, device in enumerate(usb_devices, start=1):
+        try:
+            device_lockdown = await create_using_usbmux(serial=device.serial)
+            name = await device_lockdown.get_value(key="DeviceName")
+        except Exception:
+            name = "Name unavailable"
+        print(f"  {number}. {name} ({device.serial})")
+
+    while True:
+        try:
+            choice = input(f"Select device [1-{len(usb_devices)}]: ").strip()
+        except EOFError as exc:
+            raise RuntimeError("Device selection requires terminal input; pass a UDID explicitly.") from exc
+        if choice.isdecimal() and 1 <= int(choice) <= len(usb_devices):
+            selected = usb_devices[int(choice) - 1]
+            print(f"Using USB device: {selected.serial}")
+            return selected.serial
+        print("Enter a number from the list.")
 
 
 async def ensure_app_installed(lockdown, bundle_id: str, ipa: Path) -> None:

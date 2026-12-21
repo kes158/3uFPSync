@@ -44,8 +44,6 @@ if errorlevel 1 goto failed
 echo Checking the connected iPhone...
 ".venv313\Scripts\pymobiledevice3.exe" usbmux list
 if errorlevel 1 goto failed
-".venv313\Scripts\pymobiledevice3.exe" apps list
-if errorlevel 1 goto failed
 
 echo Running FairPlay sync and LocalDevVPN installation...
 ".venv313\Scripts\python.exe" run.py %*
